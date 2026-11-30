@@ -183,7 +183,7 @@ describe('FPTT config-driven GAS pages', () => {
                     },
                     {
                       component: 'paragraph',
-                      text: 'Telephone: 020 8026 2395'
+                      text: 'Telephone: 01632 960001'
                     }
                   ]
                 },

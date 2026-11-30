@@ -10,6 +10,7 @@ import {
 const absoluteUrlPattern = /^[a-z][a-z\d+.-]*:/i
 const allowedExternalProtocols = new Set(['http:', 'https:', 'mailto:'])
 const unsupportedActionUrlMessage = 'Unsupported agreement action URL'
+const unsupportedUrlMessage = 'Unsupported agreement URL'
 
 const isAbsoluteUrl = (value) =>
   absoluteUrlPattern.test(value) || value.startsWith('//')
@@ -37,7 +38,7 @@ const returnAllowedExternalUrl = (value) => {
     return value
   }
 
-  throw Boom.badGateway('Unsupported agreement URL')
+  throw Boom.badGateway(unsupportedUrlMessage)
 }
 
 const joinBasePath = (baseUrl, value) => {
@@ -55,21 +56,21 @@ const buildRootRelativePath = (baseUrl, value) => {
     !value.startsWith('/') ||
     value.startsWith('//')
   ) {
-    throw Boom.badGateway('Unsupported agreement URL')
+    throw Boom.badGateway(unsupportedUrlMessage)
   }
 
   let normalized
   try {
     normalized = new URL(value, 'https://example.invalid')
   } catch {
-    throw Boom.badGateway('Unsupported agreement URL')
+    throw Boom.badGateway(unsupportedUrlMessage)
   }
 
   if (
     normalized.origin !== 'https://example.invalid' ||
     normalized.pathname.startsWith('//')
   ) {
-    throw Boom.badGateway('Unsupported agreement URL')
+    throw Boom.badGateway(unsupportedUrlMessage)
   }
 
   const rootPath = `${normalized.pathname}${normalized.search}${normalized.hash}`
@@ -133,6 +134,9 @@ const appendTransportFields = (fields, transportMetadata) => [
     : [transportMetadata.etag, transportMetadata.idempotencyKey])
 ]
 
+const wrapUrlComponent = (hasParams, restComponent, urlParams) =>
+  hasParams ? { ...restComponent, params: urlParams } : urlParams
+
 const buildUrlComponent = (component, baseUrl, queryAuthentication) => {
   const { rootRelative: componentRootRelative, ...restComponent } = component
   const hasParams =
@@ -141,24 +145,18 @@ const buildUrlComponent = (component, baseUrl, queryAuthentication) => {
   const { href, rootRelative: paramsRootRelative, ...restUrlParams } = urlParams
   const isRootRelative = Boolean(paramsRootRelative ?? componentRootRelative)
 
-  if (isRootRelative) {
-    const rewrittenHref = buildRootRelativePath(baseUrl, href)
-    return hasParams
-      ? { ...restComponent, params: { ...restUrlParams, href: rewrittenHref } }
-      : { ...restUrlParams, href: rewrittenHref }
+  if (!isRootRelative && !href) {
+    return wrapUrlComponent(hasParams, restComponent, restUrlParams)
   }
 
-  if (!href) {
-    return hasParams
-      ? { ...restComponent, params: restUrlParams }
-      : restUrlParams
-  }
+  const rewrittenHref = isRootRelative
+    ? buildRootRelativePath(baseUrl, href)
+    : buildProxiedPath(baseUrl, href, queryAuthentication)
 
-  const rewrittenHref = buildProxiedPath(baseUrl, href, queryAuthentication)
-
-  return hasParams
-    ? { ...restComponent, params: { ...restUrlParams, href: rewrittenHref } }
-    : { ...restUrlParams, href: rewrittenHref }
+  return wrapUrlComponent(hasParams, restComponent, {
+    ...restUrlParams,
+    href: rewrittenHref
+  })
 }
 
 const adaptComponentTransport = (

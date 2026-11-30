@@ -356,6 +356,44 @@ describe('buildViewModel', () => {
     expect(absoluteUrl.params).not.toHaveProperty('rootRelative')
   })
 
+  it('supports outer rootRelative alongside params and preserves url components without href', () => {
+    const model = buildViewModel(
+      {
+        components: componentTree([
+          {
+            component: 'url',
+            rootRelative: true,
+            params: {
+              href: '/farm-payments/fptt-actions',
+              text: 'Actions'
+            }
+          },
+          {
+            component: 'url',
+            text: 'No link yet'
+          },
+          {
+            component: 'url',
+            params: {
+              text: 'Nested no link yet'
+            }
+          }
+        ])
+      },
+      '/agreement'
+    )
+    const [outerRootRel, emptyFlat, emptyNested] =
+      model.components[0].components[0].components
+
+    expect(outerRootRel.params.href).toBe('/farm-payments/fptt-actions')
+    expect(outerRootRel).not.toHaveProperty('rootRelative')
+    expect(emptyFlat).toEqual({ component: 'url', text: 'No link yet' })
+    expect(emptyNested).toEqual({
+      component: 'url',
+      params: { text: 'Nested no link yet' }
+    })
+  })
+
   it.each([
     '',
     undefined,
