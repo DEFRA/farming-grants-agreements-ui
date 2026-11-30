@@ -259,4 +259,136 @@ describe('buildViewModel', () => {
       })
     ).toThrow('Unsupported agreement action URL')
   })
+
+  it('preserves root-relative url links at the service root without proxying under baseUrl or leaking query auth', () => {
+    const model = buildViewModel(
+      {
+        components: componentTree([
+          {
+            component: 'url',
+            href: '/farm-payments/terms-and-conditions',
+            rootRelative: true,
+            text: 'Farm payments technical test terms and conditions (opens in new tab)'
+          },
+          {
+            component: 'url',
+            href: '/farm-payments/fptt-information#sec-5-check-if-your-land-is-eligible-for-FPTT-actions',
+            rootRelative: true,
+            text: 'Read the guidance'
+          }
+        ])
+      },
+      '/agreement',
+      { queryAuthentication: 'signed-token' }
+    )
+    const [termsUrl, infoUrl] = model.components[0].components[0].components
+
+    expect(termsUrl.href).toBe('/farm-payments/terms-and-conditions')
+    expect(termsUrl).not.toHaveProperty('rootRelative')
+    expect(infoUrl.href).toBe(
+      '/farm-payments/fptt-information#sec-5-check-if-your-land-is-eligible-for-FPTT-actions'
+    )
+  })
+
+  it('resolves root-relative url links against the origin of an absolute baseUrl', () => {
+    const model = buildViewModel(
+      {
+        components: componentTree([
+          {
+            component: 'url',
+            href: '/farm-payments/fptt-actions',
+            rootRelative: true,
+            text: 'Farm payments technical test actions'
+          }
+        ])
+      },
+      'https://example.com/agreement'
+    )
+
+    expect(model.components[0].components[0].components[0].href).toBe(
+      'https://example.com/farm-payments/fptt-actions'
+    )
+  })
+
+  it('supports root-relative url links in the nested params form for relative and absolute baseUrls without leaking query auth', () => {
+    const relativeModel = buildViewModel(
+      {
+        components: componentTree([
+          {
+            component: 'url',
+            params: {
+              href: '/farm-payments/terms-and-conditions',
+              rootRelative: true,
+              text: 'Terms and conditions'
+            }
+          }
+        ])
+      },
+      '/agreement',
+      { queryAuthentication: 'signed-token' }
+    )
+    const relativeUrl = relativeModel.components[0].components[0].components[0]
+
+    expect(relativeUrl.params.href).toBe('/farm-payments/terms-and-conditions')
+    expect(relativeUrl.params).not.toHaveProperty('rootRelative')
+
+    const absoluteModel = buildViewModel(
+      {
+        components: componentTree([
+          {
+            component: 'url',
+            params: {
+              href: '/farm-payments/fptt-information#sec-5',
+              rootRelative: true,
+              text: 'Information'
+            }
+          }
+        ])
+      },
+      'https://example.com/agreement',
+      { queryAuthentication: 'signed-token' }
+    )
+    const absoluteUrl = absoluteModel.components[0].components[0].components[0]
+
+    expect(absoluteUrl.params.href).toBe(
+      'https://example.com/farm-payments/fptt-information#sec-5'
+    )
+    expect(absoluteUrl.params).not.toHaveProperty('rootRelative')
+  })
+
+  it.each([
+    '',
+    undefined,
+    'farm-payments/terms-and-conditions',
+    '//evil.example/x',
+    '/\\evil.example/x',
+    '/\\[',
+    '/a/..//evil.example/x',
+    '/foo/bar/../..//evil.example/x',
+    'https://evil.example/x',
+    'javascript:alert(1)'
+  ])('rejects invalid root-relative url %j with 502', (href) => {
+    for (const baseUrl of ['/agreement', 'https://example.com/agreement']) {
+      for (const component of [
+        { component: 'url', href, rootRelative: true, text: 'Invalid link' },
+        {
+          component: 'url',
+          params: { href, rootRelative: true, text: 'Invalid link' }
+        }
+      ]) {
+        let caught
+        try {
+          buildViewModel({ components: componentTree([component]) }, baseUrl)
+        } catch (error) {
+          caught = error
+        }
+
+        expect(caught).toMatchObject({
+          isBoom: true,
+          message: 'Unsupported agreement URL',
+          output: { statusCode: 502 }
+        })
+      }
+    }
+  })
 })

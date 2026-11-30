@@ -49,6 +49,38 @@ const joinBasePath = (baseUrl, value) => {
   return new URL(path.posix.join(base.pathname, value), base).toString()
 }
 
+const buildRootRelativePath = (baseUrl, value) => {
+  if (
+    typeof value !== 'string' ||
+    !value.startsWith('/') ||
+    value.startsWith('//')
+  ) {
+    throw Boom.badGateway('Unsupported agreement URL')
+  }
+
+  let normalized
+  try {
+    normalized = new URL(value, 'https://example.invalid')
+  } catch {
+    throw Boom.badGateway('Unsupported agreement URL')
+  }
+
+  if (
+    normalized.origin !== 'https://example.invalid' ||
+    normalized.pathname.startsWith('//')
+  ) {
+    throw Boom.badGateway('Unsupported agreement URL')
+  }
+
+  const rootPath = `${normalized.pathname}${normalized.search}${normalized.hash}`
+
+  if (!absoluteUrlPattern.test(baseUrl)) {
+    return rootPath
+  }
+
+  return new URL(rootPath, new URL(baseUrl).origin).toString()
+}
+
 const buildProxiedPath = (baseUrl, value, queryAuthentication) => {
   if (shouldPreservePath(value)) {
     return value
@@ -102,18 +134,31 @@ const appendTransportFields = (fields, transportMetadata) => [
 ]
 
 const buildUrlComponent = (component, baseUrl, queryAuthentication) => {
-  const urlParams = component.params ?? component
-  const href = urlParams.href
+  const { rootRelative: componentRootRelative, ...restComponent } = component
+  const hasParams =
+    restComponent.params !== null && typeof restComponent.params === 'object'
+  const urlParams = hasParams ? restComponent.params : restComponent
+  const { href, rootRelative: paramsRootRelative, ...restUrlParams } = urlParams
+  const isRootRelative = Boolean(paramsRootRelative ?? componentRootRelative)
+
+  if (isRootRelative) {
+    const rewrittenHref = buildRootRelativePath(baseUrl, href)
+    return hasParams
+      ? { ...restComponent, params: { ...restUrlParams, href: rewrittenHref } }
+      : { ...restUrlParams, href: rewrittenHref }
+  }
 
   if (!href) {
-    return component
+    return hasParams
+      ? { ...restComponent, params: restUrlParams }
+      : restUrlParams
   }
 
   const rewrittenHref = buildProxiedPath(baseUrl, href, queryAuthentication)
 
-  return urlParams === component
-    ? { ...component, href: rewrittenHref }
-    : { ...component, params: { ...urlParams, href: rewrittenHref } }
+  return hasParams
+    ? { ...restComponent, params: { ...restUrlParams, href: rewrittenHref } }
+    : { ...restUrlParams, href: rewrittenHref }
 }
 
 const adaptComponentTransport = (
@@ -135,10 +180,6 @@ const adaptComponentTransport = (
         transportMetadata
       )
     }
-  }
-
-  if (component.component === 'url') {
-    return buildUrlComponent(component, baseUrl, queryAuthentication)
   }
 
   return component.href
@@ -163,6 +204,10 @@ const buildComponentUrls = (
 
   if (!value || typeof value !== 'object') {
     return value
+  }
+
+  if (value.component === 'url') {
+    return buildUrlComponent(value, baseUrl, queryAuthentication)
   }
 
   const component = Object.fromEntries(
