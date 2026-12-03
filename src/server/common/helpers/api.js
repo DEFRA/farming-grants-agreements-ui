@@ -268,6 +268,12 @@ export const gasActionRequest = async ({
         }
       }
 
+      // GAS refuses an action the Agreement's state no longer allows, e.g.
+      // reopening the accept link after accepting.
+      if (method === 'GET' && response.status === statusCodes.conflict) {
+        return { status: response.status }
+      }
+
       if (response.ok || response.status === statusCodes.unprocessableEntity) {
         return {
           status: response.status,

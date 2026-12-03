@@ -150,6 +150,9 @@ const buildPublicLocation = (
     target.hash
   )
 
+export const currentAgreementLocation = (baseUrl, queryAuthentication) =>
+  appendToBaseUrl(baseUrl, [], queryAuthentication)
+
 export const translateGasLocation = (location, baseUrl, queryAuthentication) =>
   buildPublicLocation(getGasLocation(location), baseUrl, queryAuthentication)
 

@@ -15,6 +15,7 @@ import {
   extractActionSubmission
 } from './action-transport.js'
 import {
+  currentAgreementLocation,
   translateGasAgreementLocation,
   translateGasLocation
 } from './agreement-paths.js'
@@ -71,6 +72,20 @@ export const agreementActionController = {
       jwtPayload,
       auth
     })
+
+    if (response.status === statusCodes.conflict) {
+      request.logger?.info(
+        `Agreement action "${actionName}" is no longer available for ${agreementId}, redirecting to the current Agreement`
+      )
+      return h
+        .redirect(
+          currentAgreementLocation(
+            getBaseUrl(request),
+            getQueryAuthentication(request)
+          )
+        )
+        .code(statusCodes.seeOther)
+    }
 
     return renderActionPage(request, h, response.pageModel, response.etag)
   },
