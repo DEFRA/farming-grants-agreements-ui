@@ -6,6 +6,7 @@ export const statusCodes = {
   unauthorized: 401,
   forbidden: 403,
   notFound: 404,
+  conflict: 409,
   preconditionFailed: 412,
   imATeapot: 418,
   unprocessableEntity: 422,
