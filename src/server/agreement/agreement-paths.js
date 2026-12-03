@@ -150,8 +150,14 @@ const buildPublicLocation = (
     target.hash
   )
 
-export const currentAgreementLocation = (baseUrl, queryAuthentication) =>
-  appendToBaseUrl(baseUrl, [], queryAuthentication)
+// The by-number page, which unlike the root page does not need a grant code
+// in the caller's token.
+export const agreementLocation = (agreementId, baseUrl, queryAuthentication) =>
+  appendToBaseUrl(
+    baseUrl,
+    [encodeURIComponent(agreementId)],
+    queryAuthentication
+  )
 
 export const translateGasLocation = (location, baseUrl, queryAuthentication) =>
   buildPublicLocation(getGasLocation(location), baseUrl, queryAuthentication)

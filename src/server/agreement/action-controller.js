@@ -15,7 +15,7 @@ import {
   extractActionSubmission
 } from './action-transport.js'
 import {
-  currentAgreementLocation,
+  agreementLocation,
   translateGasAgreementLocation,
   translateGasLocation
 } from './agreement-paths.js'
@@ -79,7 +79,8 @@ export const agreementActionController = {
       )
       return h
         .redirect(
-          currentAgreementLocation(
+          agreementLocation(
+            agreementId,
             getBaseUrl(request),
             getQueryAuthentication(request)
           )

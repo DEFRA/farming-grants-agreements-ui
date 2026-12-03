@@ -63,6 +63,7 @@ const gasConflictResponse = () => ({
   status: 409,
   statusText: 'Conflict',
   headers: responseHeaders({}),
+  body: { cancel: vi.fn().mockResolvedValue(undefined) },
   text: vi.fn().mockResolvedValue(
     JSON.stringify({
       statusCode: 409,
@@ -676,11 +677,37 @@ describe('generic GAS Agreement action routes', () => {
 
     expect(response.statusCode).toBe(303)
     expect(response.headers.location).toBe(
-      '/agreement?x-encrypted-auth=query-auth'
+      '/agreement/AGR_42?x-encrypted-auth=query-auth'
     )
     expect(globalThis.fetch).toHaveBeenCalledTimes(1)
     expect(globalThis.fetch.mock.calls[0][0]).toBe(
       'http://gas.internal:3102/agreements/AGR_42/actions/accept'
+    )
+  })
+
+  test('the 409 redirect loads the Agreement for a token without a grant code', async () => {
+    expect(gasJwtPayload).not.toHaveProperty('grantCode')
+    globalThis.fetch.mockResolvedValueOnce(gasConflictResponse())
+
+    const redirect = await server.inject({
+      method: 'GET',
+      url: '/AGR_42/actions/accept',
+      headers: { 'x-encrypted-auth': 'auth' }
+    })
+
+    globalThis.fetch.mockResolvedValueOnce(
+      gasPageResponse({ agreementNumber: 'AGR_42' }, '"AGR_42:2"')
+    )
+    const followed = await server.inject({
+      method: 'GET',
+      url: redirect.headers.location,
+      headers: { 'x-encrypted-auth': 'auth' }
+    })
+
+    expect(followed.statusCode).not.toBe(401)
+    expect(globalThis.fetch).toHaveBeenCalledTimes(2)
+    expect(globalThis.fetch.mock.calls[1][0]).toBe(
+      'http://gas.internal:3102/agreements/AGR_42/document'
     )
   })
 
