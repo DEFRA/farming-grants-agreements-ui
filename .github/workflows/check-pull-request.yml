@@ -13,6 +13,9 @@ on:
       - ready_for_review
       - edited
 
+permissions:
+  contents: read
+
 jobs:
   pr-validator:
     name: Run Pull Request Checks
