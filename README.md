@@ -33,7 +33,7 @@ Core delivery platform Node.js Frontend Template.
 
 ### Node.js
 
-Please install [Node.js](http://nodejs.org/) `>= v24.11.0` and [npm](https://nodejs.org/) `>= v9`.
+Please install [Node.js](http://nodejs.org/) `>= v26` and [npm](https://nodejs.org/) `>= v9`.
 You will find it easier to use the Node Version Manager [nvm](https://github.com/creationix/nvm).
 
 To use the correct version of Node.js for this application, via nvm:
