@@ -78,6 +78,25 @@ a:link,
   text-decoration: none;
 }
 
+// Agreement wording can be typed over several lines.
+.config-driven-agreement-page main p {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.govuk-table__cell > .defra-container {
+  overflow-wrap: anywhere;
+}
+
+.govuk-table__cell > .defra-container > * {
+  font-size: inherit;
+  line-height: inherit;
+}
+
+.govuk-table__cell > .defra-container > :last-child {
+  margin-bottom: 0;
+}
+
 .t-and-c-print-only {
   display: none;
 }
